@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ARCHETYPES</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#070709" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23070709'/><rect x='3' y='3' width='10' height='10' fill='none' stroke='%23fff' stroke-width='2'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css?v=6" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+</head>
+<body>
+  <!-- 1-Click Boot Gate + 2.5s TV Power-On Opening Intro -->
+  <div id="boot-gate" class="boot-gate">
+    <div class="boot-gate-box">
+      <div class="boot-gate-title">ARCHETYPES</div>
+      <div class="boot-gate-prompt">CLICK OR PRESS ANY KEY TO INITIALIZE</div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var fired = false;
+      function onFirstInteract() {
+        if (fired) return;
+        fired = true;
+        window.__bootRequested = true;
+        var gate = document.getElementById('boot-gate');
+        var intro = document.getElementById('boot-intro');
+        if (gate) gate.remove();
+        if (intro) {
+          intro.classList.remove('hidden');
+          setTimeout(function () {
+            if (intro && intro.parentNode) intro.remove();
+            window.__bootIntroDone = true;
+            window.dispatchEvent(new CustomEvent('archetypes:boot-intro-done'));
+          }, 2600);
+        } else {
+          window.__bootIntroDone = true;
+        }
+        window.dispatchEvent(new CustomEvent('archetypes:boot-trigger'));
+      }
+      window.addEventListener('pointerdown', onFirstInteract, { once: true, capture: true });
+      window.addEventListener('mousedown', onFirstInteract, { once: true, capture: true });
+      window.addEventListener('touchstart', onFirstInteract, { once: true, capture: true });
+      window.addEventListener('keydown', onFirstInteract, { once: true, capture: true });
+      window.addEventListener('click', onFirstInteract, { once: true, capture: true });
+    })();
+  </script>
+  <div id="boot-intro" class="boot-intro hidden">
+    <div class="crt-beam"></div>
+    <div class="boot-title-wrap">
+      <div class="boot-title">ARCHETYPES</div>
+      <div class="boot-sub">INITIALIZING KINETIC ARENA</div>
+    </div>
+  </div>
+
+  <canvas id="game-canvas"></canvas>
+  <div id="class-custom-ui-layer" class="class-custom-ui-layer hidden"></div>
+
+  <!-- 4-Corner Morph Transition Frame -->
+  <div id="morph-frame" class="morph-frame hidden">
+    <span class="corner tl"></span>
+    <span class="corner tr"></span>
+    <span class="corner bl"></span>
+    <span class="corner br"></span>
+  </div>
+
+  <!-- Hidden File Inputs -->
+  <input id="custom-class-file" type="file" accept=".js" class="hidden" />
+  <input id="forge-js-file" type="file" accept=".js,audio/*,image/*" class="hidden" />
+  <input id="forge-sound-file" type="file" accept="audio/*" class="hidden" />
+
+  <!-- SCREEN 1: MAIN MENU -->
+  <section class="screen" data-screen="main">
+    <div class="menu-stack morph-target">
+      <div class="brand kinetic-item">
+        <h1>ARCHETYPES</h1>
+        <span class="brand-sub">KINETIC ARENA FRAMEWORK</span>
+      </div>
+      <div class="btn-column">
+        <button id="nav-play" class="k-btn kinetic-item">
+          <span class="k-btn-text">플레이</span>
+          <span class="k-btn-tag">PLAY</span>
+        </button>
+
+        <!-- 3-Way Kinetic Split Custom Button -->
+        <div class="split-custom-wrap kinetic-item">
+          <div class="split-custom-cover">
+            <span class="k-btn-text">커스텀</span>
+            <span class="k-btn-tag">CUSTOM</span>
+          </div>
+          <div class="split-custom-grid">
+            <button id="nav-custom-cards" class="split-cell split-left">
+              <span class="split-title">내 커스텀</span>
+              <span class="split-sub">MY CUSTOM</span>
+            </button>
+            <div class="split-right-col">
+              <button id="nav-custom-forge" class="split-cell split-top">
+                <span class="split-title">클래스 제작</span>
+                <span class="split-sub">FORGE</span>
+              </button>
+              <button id="nav-custom-map" class="split-cell split-bottom">
+                <span class="split-title">전장 제작</span>
+                <span class="split-sub">ARENA</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button id="nav-showcase" class="k-btn kinetic-item">
+          <span class="k-btn-text">쇼케이스</span>
+          <span class="k-btn-tag">SHOWCASE</span>
+        </button>
+
+        <button id="nav-settings" class="k-btn kinetic-item">
+          <span class="k-btn-text">설정</span>
+          <span class="k-btn-tag">SETTINGS</span>
+        </button>
+
+        <button id="btn-install-pwa" class="k-btn kinetic-item hidden">
+          <span class="k-btn-text">바탕화면 앱 설치</span>
+          <span class="k-btn-tag">INSTALL</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 2: PLAY MENU (SINGLE / MULTIPLAYER) -->
+  <section class="screen hidden" data-screen="play">
+    <div class="play-shell morph-target">
+      <div class="play-topbar kinetic-item">
+        <button class="back-btn" data-back="main">← 뒤로</button>
+        <h2>플레이</h2>
+        <div class="sliding-tabs" id="play-mode-tabs" style="margin-left:14px;">
+          <div class="tab-slider"></div>
+          <button type="button" id="tab-play-multi" class="mini-btn card-tab active">멀티플레이</button>
+          <button type="button" id="tab-play-single" class="mini-btn card-tab">싱글 플레이</button>
+        </div>
+        <span id="discovery-status" class="mono-badge" style="margin-left:auto;">ONLINE</span>
+      </div>
+
+      <!-- MULTIPLAYER VIEW: Left = Create/Code, Right = Open Rooms -->
+      <div id="play-multi-view" class="play-split-grid">
+        <div class="play-left frosted-pane">
+          <div class="field kinetic-item">
+            <label for="player-name">닉네임</label>
+            <input id="player-name" type="text" maxlength="16" placeholder="PLAYER" />
+          </div>
+
+          <div class="btn-column">
+            <button id="btn-host" class="k-btn kinetic-item">
+              <span class="k-btn-text">룸 개설</span>
+              <span class="k-btn-tag">CREATE ROOM</span>
+            </button>
+
+            <div class="join-box kinetic-item">
+              <input id="room-code" type="text" maxlength="10" placeholder="방 코드 입력" />
+              <button id="btn-join" class="k-btn compact">
+                <span class="k-btn-text">코드 참여</span>
+              </button>
+            </div>
+          </div>
+
+          <p id="play-status" class="status-line kinetic-item"></p>
+        </div>
+
+        <!-- Right: Live Open Rooms Browser -->
+        <div class="play-rooms-pane frosted-pane kinetic-item">
+          <div class="rooms-pane-head">
+            <span>열린 방 목록</span>
+            <span id="live-rooms-count" class="slot-tag">0개 활성</span>
+          </div>
+          <div id="live-rooms-list" class="live-rooms-list">
+            <div class="rooms-empty">현재 열린 방이 없습니다.<br/>룸을 개설하면 친구들에게 자동 표시됩니다.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SINGLE PLAYER VIEW -->
+      <div id="play-single-view" class="play-single-grid hidden">
+        <div class="frosted-pane single-mode-card kinetic-item">
+          <div class="mono-badge" style="margin-bottom:8px;">TRAINING</div>
+          <h3>더미 테스트</h3>
+          <p class="single-mode-desc">즉시 연습 전장에 입장해 클래스 스킬, 콤보, VFX, 타격감을 자유롭게 시험합니다.</p>
+          <button id="btn-dummy" class="k-btn" style="margin-top:auto;">
+            <span class="k-btn-text">더미 테스트 시작</span>
+            <span class="k-btn-tag">SOLO</span>
+          </button>
+        </div>
+        <div class="frosted-pane single-mode-card kinetic-item">
+          <div class="mono-badge" style="margin-bottom:8px;">BOT ARENA</div>
+          <h3>AI 커스텀 대전</h3>
+          <p class="single-mode-desc">비공개 대기실을 열어 최대 10마리의 전투 AI 봇과 팀전·데스매치·자유전장을 플레이합니다.</p>
+          <button id="btn-solo-ai" class="k-btn" style="margin-top:auto;">
+            <span class="k-btn-text">AI 대전 방 열기</span>
+            <span class="k-btn-tag">VS BOT</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 3: PRE-MATCH ROOM LOBBY (DIAGONAL TEAM DESIGN) -->
+  <section class="screen hidden" data-screen="room">
+    <div class="room-shell morph-target">
+      <div class="room-topbar kinetic-item">
+        <button id="btn-room-leave" class="back-btn">← 나가기</button>
+        <div class="room-meta">
+          <span id="room-mode-badge" class="mono-badge">HOST</span>
+          <span>ROOM <strong id="room-code-display">----</strong></span>
+          <button id="btn-room-privacy" class="mini-btn">공개방</button>
+          <button id="btn-copy-room" class="mini-btn">코드 복사</button>
+          <button id="btn-add-bot" class="mini-btn">+ AI 추가</button>
+        </div>
+        <button id="btn-start-match" class="k-btn compact primary">
+          <span class="k-btn-text">전장 입장</span>
+        </button>
+      </div>
+
+      <!-- Game Mode & Detailed Rules Bar (Sliding Tabs) -->
+      <div class="mode-bar kinetic-item" id="mode-bar">
+        <div class="mode-tabs sliding-tabs" id="room-mode-tabs">
+          <div class="tab-slider"></div>
+          <button class="mini-btn mode-tab card-tab active" data-gamemode="normal">일반 (팀 라운드)</button>
+          <button class="mini-btn mode-tab card-tab" data-gamemode="ffa">데스매치 (개인전)</button>
+          <button class="mini-btn mode-tab card-tab" data-gamemode="free">자유전장</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <label id="opt-map-wrap" style="font-size:12px;color:#ccc;">전장 <select id="opt-arena-select"><option value="default">기본 전장</option></select></label>
+          <button type="button" id="btn-toggle-adv-rules" class="mini-btn">고급 설정</button>
+        </div>
+        <div class="mode-settings hidden" id="mode-settings" style="width:100%;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);">
+          <label id="opt-kills-wrap" class="hidden">목표 킬 <input id="opt-targetKills" type="number" min="3" max="50" value="10" /></label>
+          <label id="opt-rounds-wrap">승리 라운드 <input id="opt-targetRounds" type="number" min="1" max="15" value="3" /></label>
+          <label id="opt-time-wrap">라운드 시간(초) <input id="opt-roundTime" type="number" min="20" max="180" value="60" /></label>
+          <label id="opt-respawn-wrap" class="hidden">부활(초) <input id="opt-respawnTime" type="number" min="0" max="8" value="2" /></label>
+          <label id="opt-power-wrap">최대 전투력 <input id="opt-maxPower" type="number" min="0" max="9999" step="50" value="0" title="0이면 무제한" /></label>
+          <label id="opt-ff-wrap"><input id="opt-friendlyFire" type="checkbox" /> 아군 오사</label>
+        </div>
+      </div>
+
+      <div class="roster-arena diagonal-lobby kinetic-item">
+        <div class="diag-slash-line"></div>
+        <div class="team-col team-bottom-left" id="team-a-col">
+          <div class="team-label">TEAM ○</div>
+          <div class="slot-stage" id="team-a-slots"></div>
+        </div>
+        <div class="roster-divider"><span>VS</span></div>
+        <div class="team-col team-top-right" id="team-b-col">
+          <div class="team-label">TEAM □</div>
+          <div class="slot-stage" id="team-b-slots"></div>
+        </div>
+      </div>
+
+      <div class="room-footer kinetic-item">
+        <span>기본 직업: <strong>블래스터</strong> · 플레이어 칸 옆 클래스를 클릭해 변경</span>
+        <span id="room-status-text">대기 중</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 4: MY CUSTOM (LEFT CONTROLS + RIGHT VERTICAL LOOP RAIL) -->
+  <section class="screen hidden" data-screen="custom">
+    <div class="custom-shell split-catalog-shell morph-target">
+      <aside class="catalog-sidebar frosted-pane kinetic-item">
+        <div class="screen-header" style="margin-bottom:14px;">
+          <button class="back-btn" data-back="main">← 뒤로</button>
+          <h2>내 커스텀</h2>
+        </div>
+        <div class="sliding-tabs" id="my-custom-tabs" style="width:100%;justify-content:space-between;">
+          <div class="tab-slider"></div>
+          <button id="tab-my-classes" class="mini-btn card-tab active" style="flex:1;">클래스</button>
+          <button id="tab-my-arenas" class="mini-btn card-tab" style="flex:1;">전장</button>
+          <button id="tab-my-shapes" class="mini-btn card-tab" style="flex:1;">도형</button>
+        </div>
+        <div class="catalog-filters">
+          <input id="custom-search" type="text" placeholder="이름·설명 검색..." />
+          <select id="custom-role-filter">
+            <option value="ALL">모든 역할</option>
+            <option value="STRIKER">STRIKER</option>
+            <option value="ASSASSIN">ASSASSIN</option>
+            <option value="VANGUARD">VANGUARD</option>
+            <option value="SUPPORT">SUPPORT</option>
+            <option value="MAGE">MAGE</option>
+            <option value="SNIPER">SNIPER</option>
+            <option value="CUSTOM">CUSTOM</option>
+          </select>
+          <select id="custom-sort">
+            <option value="default">기본순</option>
+            <option value="name">이름순</option>
+            <option value="power">전투력순</option>
+          </select>
+        </div>
+        <div class="catalog-sync-box" style="margin-top:auto;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);display:flex;flex-direction:column;gap:6px;">
+          <div style="font-size:10px;color:#999;letter-spacing:1px;">앱·링크·버전 통합 클라우드 동기화</div>
+          <input id="cloud-sync-key" type="text" maxlength="20" placeholder="동기화 코드 (예: 내 닉네임)" style="padding:6px 8px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.18);color:#fff;font-size:11px;" />
+          <div style="display:flex;gap:6px;">
+            <button id="btn-cloud-save" type="button" class="mini-btn" style="flex:1;font-size:11px;">동기화 저장</button>
+            <button id="btn-cloud-load" type="button" class="mini-btn" style="flex:1;font-size:11px;">불러오기</button>
+          </div>
+        </div>
+        <span class="header-hint" id="custom-header-hint">카드 클릭: 상세 보기 · 상단 + 카드: 불러오기</span>
+      </aside>
+      <div id="custom-cards-grid" class="cards-grid vertical-loop-rail kinetic-item"></div>
+    </div>
+  </section>
+
+  <!-- SCREEN 4B: ONLINE SHOWCASE (LEFT CONTROLS + RIGHT MULTI-COLUMN GRID) -->
+  <section class="screen hidden" data-screen="showcase">
+    <div class="custom-shell split-catalog-shell morph-target">
+      <aside class="catalog-sidebar frosted-pane kinetic-item">
+        <div class="screen-header" style="margin-bottom:14px;">
+          <button class="back-btn" data-back="main">← 뒤로</button>
+          <h2>쇼케이스</h2>
+          <span id="showcase-admin-badge" class="mono-badge hidden" style="margin-left:auto;">ADMIN</span>
+        </div>
+        <div class="sliding-tabs" id="showcase-tabs" style="width:100%;justify-content:space-between;">
+          <div class="tab-slider"></div>
+          <button id="tab-sc-classes" class="mini-btn card-tab active" style="flex:1;">클래스</button>
+          <button id="tab-sc-arenas" class="mini-btn card-tab" style="flex:1;">전장</button>
+          <button id="tab-sc-shapes" class="mini-btn card-tab" style="flex:1;">도형</button>
+        </div>
+        <span class="header-hint" id="showcase-header-hint" style="margin-top:auto;">클릭: 내 커스텀에 추가 · 빈 카드: 업로드</span>
+      </aside>
+      <div id="showcase-cards-grid" class="cards-grid showcase-multi-grid kinetic-item"></div>
+    </div>
+  </section>
+
+  <!-- SCREEN 5: AI CLASS STUDIO -->
+  <section class="screen hidden" data-screen="forge">
+    <div class="ai-studio-shell morph-target">
+      <div class="screen-header kinetic-item">
+        <button class="back-btn" data-back="main">← 뒤로</button>
+        <h2 id="ai-studio-title">AI 클래스 스튜디오</h2>
+        <div class="ai-toolbar">
+          <select id="ai-work-mode" title="AI 작업 방식 선택" style="padding:4px 8px;background:#111116;border:1px solid #333;color:#fff;font-size:11px;">
+            <option value="guided" selected>GUIDED · 안내형</option>
+            <option value="collaborative">COLLABORATIVE · 협업형</option>
+            <option value="autonomous">AUTONOMOUS · 자율형</option>
+            <option value="expert">EXPERT · 전문가형</option>
+          </select>
+          <button id="btn-ai-undo" class="mini-btn" disabled>이전</button>
+          <span id="ai-version-badge" class="mono-badge">v0</span>
+          <button id="btn-ai-redo" class="mini-btn" disabled>다음</button>
+          <button id="btn-ai-toggle-sidebar" class="mini-btn" title="대화 목록 열기/닫기">목록</button>
+        </div>
+      </div>
+
+      <div class="ai-studio-body kinetic-item">
+        <!-- Left: AI Chat & Quick-Edit Chips -->
+        <div class="ai-chat-pane">
+          <div id="ai-chat-messages" class="ai-chat-messages"></div>
+          <div id="ai-question-popup" class="ai-question-popup hidden"></div>
+          <div id="ai-quick-chips" class="ai-quick-chips"></div>
+          <div id="ai-attached-shapes" class="ai-attached-bar"></div>
+          <div class="ai-input-bar">
+            <button id="btn-ai-attach-js" class="mini-btn" title="클래스(.js), 사운드(mp3/wav), 사진(png/jpg) 파일 첨부">+ 파일</button>
+            <button id="btn-ai-draw-shape" class="mini-btn" title="직접 도형을 그려 도형 상자에 저장">+ 도형</button>
+            <button id="btn-ai-shape-box" class="mini-btn" title="저장된 도형 상자 열기">도형 상자</button>
+            <textarea id="ai-chat-input" rows="2" placeholder="만들고 싶은 클래스나 수정할 부분을 입력하세요... (Enter 전송)"></textarea>
+            <button id="btn-ai-send" class="k-btn compact primary">
+              <span class="k-btn-text">전송</span>
+            </button>
+          </div>
+          <div id="ai-assets-bar" class="ai-quick-chips"></div>
+        </div>
+
+        <!-- Middle: Live Card Preview & Apply -->
+        <div class="ai-preview-pane">
+          <div class="preview-label">LIVE CLASS PREVIEW</div>
+          <div id="ai-card-preview" class="class-card empty ai-preview-card"></div>
+          <div id="ai-generated-shapes" class="ai-quick-chips" style="margin-top:8px;"></div>
+          <div id="ai-progress-panel" class="ai-progress-panel hidden"></div>
+          <p id="ai-status" class="status-line"></p>
+          <div class="ai-preview-actions">
+            <button id="btn-ai-apply" class="k-btn primary">
+              <span class="k-btn-text">바로 인게임 적용</span>
+              <span class="k-btn-tag">APPLY</span>
+            </button>
+          <div style="display:flex;gap:6px;align-items:stretch;">
+            <select id="ai-test-opponent" title="테스트 상대 선택" style="padding:0 10px;font-size:12px;min-width:92px;">
+              <option value="dummy">더미</option>
+              <option value="bot">전투 봇</option>
+            </select>
+            <button id="btn-ai-dummy-test" class="k-btn" style="flex:1;">
+              <span class="k-btn-text">클래스 테스트</span>
+              <span class="k-btn-tag">TEST</span>
+            </button>
+          </div>
+            <div class="hover-expand-group">
+              <button type="button" class="k-btn hover-expand-trigger">
+                <span class="k-btn-text">더보기</span>
+                <span class="k-btn-tag">MORE ▸</span>
+              </button>
+              <div class="hover-expand-tray">
+                <button id="btn-ai-export" class="mini-btn">.js 내보내기</button>
+                <button id="btn-ai-copy-code" class="mini-btn">코드 복사</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Project History Sidebar (1 Chat = 1 Class) -->
+        <aside class="ai-projects-sidebar">
+          <div class="ai-sidebar-head">
+            <span>PROJECTS</span>
+            <button id="btn-ai-new-project" class="mini-btn">+ 새 클래스</button>
+          </div>
+          <div id="ai-project-list" class="ai-project-list"></div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 6: ARENA BUILDER -->
+  <section class="screen hidden" data-screen="map-editor">
+    <div class="custom-shell morph-target" style="max-width:1040px;">
+      <div class="screen-header kinetic-item">
+        <button class="back-btn" data-back="main">← 뒤로</button>
+        <h2>전장 제작</h2>
+        <input id="arena-name" type="text" maxlength="24" placeholder="전장 이름 (예: 힐링 아레나)" style="margin-left:12px;padding:6px 10px;background:#111116;border:1px solid #2b2b34;color:#fff;font-size:13px;width:210px;" />
+        <div style="margin-left:auto;display:flex;gap:6px;">
+          <button id="arena-undo" class="mini-btn" title="Ctrl+Z">← 되돌리기</button>
+          <button id="arena-redo" class="mini-btn" title="Ctrl+Y">다시 실행 →</button>
+          <button id="arena-clear" class="mini-btn">초기화</button>
+          <button id="arena-share" class="mini-btn">쇼케이스 공유</button>
+          <button id="arena-save" class="mini-btn" style="border-color:#fff;font-weight:700;">전장 저장</button>
+        </div>
+      </div>
+      <div class="kinetic-item" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div class="mode-tabs">
+          <button type="button" class="mini-btn arena-tool active" data-tool="wall">벽 (드래그)</button>
+          <button type="button" class="mini-btn arena-tool" data-tool="shape">도형 첨가</button>
+          <button type="button" class="mini-btn arena-tool" data-tool="heal" style="color:#22ff88;">힐링 장판</button>
+          <button type="button" class="mini-btn arena-tool" data-tool="hide" style="color:#88aaff;">숨기 장판</button>
+          <button type="button" class="mini-btn arena-tool" data-tool="damage" style="color:#ff4d6d;">데미지 장판</button>
+          <button type="button" class="mini-btn arena-tool" data-tool="spawnA" style="color:#00f0ff;">스폰 A</button>
+          <button type="button" class="mini-btn arena-tool" data-tool="spawnB" style="color:#ffbb33;">스폰 B</button>
+          <button type="button" class="mini-btn arena-tool" data-tool="erase">지우기</button>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;font-size:12px;color:#aaa;">
+          <label>도형 <select id="arena-shape-select" style="padding:3px 6px;background:#111116;color:#fff;border:1px solid #333;"></select></label>
+          <label class="check-item" style="font-size:12px;"><input id="arena-show-grid" type="checkbox" checked /><span>그리드</span></label>
+          <label class="check-item" style="font-size:12px;"><input id="arena-grid-snap" type="checkbox" checked /><span>스냅</span></label>
+          <label class="check-item" style="font-size:12px;color:#00f0ff;"><input id="arena-mirror" type="checkbox" /><span>좌우 대칭</span></label>
+          <select id="arena-grid-size" style="padding:3px 6px;background:#111116;color:#fff;border:1px solid #333;">
+            <option value="8">8×5</option>
+            <option value="16" selected>16×10</option>
+            <option value="32">32×20</option>
+          </select>
+        </div>
+      </div>
+      <div class="kinetic-item" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <canvas id="arena-editor-canvas" width="800" height="500" style="width:100%;max-width:860px;aspect-ratio:16/10;border:1px solid #2b2b34;background:#070709;cursor:crosshair;"></canvas>
+        <p id="arena-status" class="status-line" style="min-height:18px;">벽을 드래그하거나 장판·도형을 클릭해 전장을 설계하세요.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 7: SETTINGS (CLEAN AT-A-GLANCE + COLLAPSED ADVANCED) -->
+  <section class="screen hidden" data-screen="settings">
+    <div class="menu-stack settings-stack morph-target">
+      <div class="screen-header kinetic-item">
+        <button class="back-btn" data-back="main">← 뒤로</button>
+        <h2>설정</h2>
+        <button id="btn-replay-tutorial" type="button" class="mini-btn" style="margin-left:auto;">튜토리얼 보기</button>
+      </div>
+
+      <!-- Essential Settings (At a Glance) -->
+      <div class="forge-group kinetic-item" style="padding:16px 18px;">
+        <div class="group-content" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="setting-row-head">
+            <label>전체화면</label>
+            <button id="btn-fullscreen" class="mini-btn">전체화면 켜기</button>
+          </div>
+          <div class="setting-group">
+            <label>그래픽 모드</label>
+            <div class="segmented" id="quality-selector">
+              <button type="button" class="seg-btn" data-quality="high">높음</button>
+              <button type="button" class="seg-btn active" data-quality="medium">보통</button>
+              <button type="button" class="seg-btn" data-quality="low">성능 우선</button>
+            </div>
+          </div>
+          <label class="slider-item">
+            <span>전체 음량 <b id="v-set-master">100%</b></span>
+            <input id="set-master" type="range" min="0" max="100" step="5" value="100" />
+          </label>
+          <div class="setting-group">
+            <label>이동 조작 방식</label>
+            <div class="segmented" id="move-mode-selector">
+              <button type="button" class="seg-btn active" data-movemode="standard">기본 조작</button>
+              <button type="button" class="seg-btn" data-movemode="aim">에임 조작</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Keybinds (Collapsed by default) -->
+      <details class="forge-group kinetic-item">
+        <summary>조작 키 설정</summary>
+        <div class="group-content">
+          <div class="setting-row-head">
+            <label>클릭 후 원하는 키 입력</label>
+            <button id="btn-reset-keys" class="mini-btn">초기화</button>
+          </div>
+          <div id="keybind-list" class="keybind-list"></div>
+        </div>
+      </details>
+
+      <!-- Advanced / Detailed Settings (Collapsed by default) -->
+      <details class="forge-group kinetic-item">
+        <summary>세부 설정 & 데이터 백업</summary>
+        <div class="group-content">
+          <label class="check-item">
+            <input id="set-opening" type="checkbox" checked />
+            <span>시작 오프닝 연출 켜기</span>
+          </label>
+          <label class="slider-item">
+            <span>카메라 흔들림 <b id="v-set-shake">100%</b></span>
+            <input id="set-shake" type="range" min="0" max="150" step="10" value="100" />
+          </label>
+          <div class="setting-group">
+            <label>화면 전환</label>
+            <div class="segmented" id="transition-selector">
+              <button class="seg-btn" data-mode="fit">확장/축소</button>
+              <button class="seg-btn" data-mode="slide">슬라이드</button>
+              <button class="seg-btn" data-mode="morph">변신</button>
+              <button class="seg-btn" data-mode="fade">페이드</button>
+            </div>
+          </div>
+          <label class="slider-item">
+            <span>UI 효과음 <b id="v-set-uiVol">100%</b></span>
+            <input id="set-uiVol" type="range" min="0" max="100" step="5" value="100" />
+          </label>
+          <label class="slider-item">
+            <span>전투 효과음 <b id="v-set-sfxVol">100%</b></span>
+            <input id="set-sfxVol" type="range" min="0" max="100" step="5" value="100" />
+          </label>
+          <label class="check-item">
+            <input id="set-typingSfx" type="checkbox" checked />
+            <span>타이핑 효과음 켜기</span>
+          </label>
+          <div class="setting-row-head" style="margin-top:8px;">
+            <label>저장소</label>
+            <span id="storage-usage-text" class="mono-badge">0 KB / ~5,000 KB</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+            <button id="btn-backup-export" type="button" class="mini-btn">전체 백업 (.json)</button>
+            <button id="btn-backup-import" type="button" class="mini-btn">백업 복원</button>
+            <input id="backup-file-input" type="file" accept=".json" class="hidden" />
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- SHOWCASE UPLOAD PICKER MODAL (PICK FROM MY CUSTOM) -->
+  <div id="showcase-upload-modal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="width:580px;max-height:80vh;display:flex;flex-direction:column;gap:12px;">
+      <div class="modal-header">
+        <div>
+          <span class="mono-badge">UPLOAD TO SHOWCASE</span>
+          <h3 id="sc-upload-title" style="font-size:18px;margin-top:6px;">내 커스텀에서 업로드</h3>
+        </div>
+        <button id="sc-upload-close" class="mini-btn">닫기 ✕</button>
+      </div>
+      <div style="font-size:12px;color:#999;">클릭한 항목을 확인 후 온라인 쇼케이스에 즉시 업로드합니다.</div>
+      <div id="sc-upload-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;overflow-y:auto;padding:4px;min-height:140px;"></div>
+    </div>
+  </div>
+
+  <!-- SOUND BOX MODAL -->
+  <div id="sound-box-modal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="width:520px;max-height:80vh;display:flex;flex-direction:column;gap:12px;">
+      <div class="modal-header">
+        <div>
+          <span class="mono-badge">SOUND BOX</span>
+          <h3 style="font-size:18px;margin-top:6px;">사운드 상자</h3>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="sound-box-upload" class="mini-btn">+ 오디오 파일 추가</button>
+          <button id="sound-box-close" class="mini-btn">닫기 ✕</button>
+        </div>
+      </div>
+      <div style="font-size:11px;color:#8a8a93;">클릭: 대화에 첨부 · ▶: 미리듣기 · 우클릭: 이름 바꾸기 / 삭제 (권장 500KB 이하)</div>
+      <div id="sound-box-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;overflow-y:auto;padding:4px;min-height:140px;"></div>
+    </div>
+  </div>
+
+  <!-- SHAPE BOX MODAL (OPEN LIKE A BOX) -->
+  <div id="shape-box-modal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="width:520px;max-height:80vh;display:flex;flex-direction:column;gap:12px;">
+      <div class="modal-header">
+        <div>
+          <span class="mono-badge">SHAPE BOX</span>
+          <h3 style="font-size:18px;margin-top:6px;">도형 상자</h3>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="shape-box-new" class="mini-btn">+ 새 도형</button>
+          <button id="shape-box-close" class="mini-btn">닫기 ✕</button>
+        </div>
+      </div>
+      <div style="font-size:11px;color:#8a8a93;">클릭: 대화에 첨부 · 더블클릭: 편집 · 우클릭: 이름 바꾸기 / 삭제</div>
+      <div id="shape-box-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;overflow-y:auto;padding:4px;min-height:140px;"></div>
+    </div>
+  </div>
+
+  <!-- SHAPE CONTEXT MENU -->
+  <div id="shape-ctx-menu" class="hidden" style="position:fixed;z-index:9999;background:#111116;border:1px solid #3a3a45;padding:4px;display:flex;flex-direction:column;gap:2px;min-width:130px;box-shadow:0 8px 24px rgba(0,0,0,0.6);">
+    <button id="shape-ctx-edit" class="mini-btn" style="text-align:left;border:none;">편집하기</button>
+    <button id="shape-ctx-share" class="mini-btn" style="text-align:left;border:none;color:#00f0ff;">쇼케이스 공유</button>
+    <button id="shape-ctx-rename" class="mini-btn" style="text-align:left;border:none;">이름 바꾸기</button>
+    <button id="shape-ctx-delete" class="mini-btn" style="text-align:left;border:none;color:#ff5577;">삭제</button>
+  </div>
+
+  <!-- CUSTOM SHAPE ASSET DRAWER MODAL (FOR AI) -->
+  <div id="asset-modal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="width:450px;">
+      <div class="modal-header">
+        <div>
+          <span class="mono-badge">SHAPE BOX EDITOR</span>
+          <h3 style="font-size:18px;margin-top:6px;">커스텀 도형 에디터</h3>
+        </div>
+        <button id="asset-close" class="mini-btn">닫기 ✕</button>
+      </div>
+      <div class="field">
+        <label>도형 이름 (예: 초승달검, 십자창)</label>
+        <input id="asset-name" type="text" maxlength="20" placeholder="예: 초승달검" />
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+        <div class="mode-tabs" id="asset-tool-tabs">
+          <button type="button" class="mini-btn asset-tool active" data-tool="point">점 찍기/이동</button>
+          <button type="button" class="mini-btn asset-tool" data-tool="line">선 잇기</button>
+          <button type="button" class="mini-btn asset-tool" data-tool="fill">채우기</button>
+          <button type="button" class="mini-btn asset-tool" data-tool="erase">지우기</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;font-size:11px;color:#8a8a93;">
+          <label style="display:flex;align-items:center;gap:4px;">색상 <input id="asset-color" type="color" value="#00f0ff" style="width:24px;height:20px;border:none;background:none;cursor:pointer;" /></label>
+          <label class="check-item" style="font-size:11px;"><input id="asset-show-grid" type="checkbox" checked /><span>그리드</span></label>
+          <label class="check-item" style="font-size:11px;"><input id="asset-grid-snap" type="checkbox" checked /><span>스냅</span></label>
+          <select id="asset-grid-size" style="padding:2px 4px;font-size:11px;">
+            <option value="6">6×6</option>
+            <option value="10" selected>10×10</option>
+            <option value="16">16×16</option>
+          </select>
+          <label class="check-item" style="font-size:11px;"><input id="asset-fill" type="checkbox" /><span>전체채우기</span></label>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+        <canvas id="asset-canvas" width="288" height="288" class="mini-canvas"></canvas>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+          <button id="asset-undo" class="mini-btn">되돌리기</button>
+          <button id="asset-clear" class="mini-btn">초기화</button>
+          <button id="asset-dup" class="mini-btn">복제 저장</button>
+          <button id="asset-share" class="mini-btn">쇼케이스 공유</button>
+          <button id="asset-save" class="mini-btn" style="border-color:#fff;font-weight:700;">도형 상자에 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CLASS CARD DETAIL MODAL -->
+  <div id="card-modal" class="modal-backdrop hidden">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <span id="m-role" class="mono-badge">STRIKER</span>
+          <span id="m-eng" class="modal-eng">BLASTER</span>
+          <h3 id="m-name">블래스터</h3>
+        </div>
+        <button id="m-close" class="mini-btn">닫기 ✕</button>
+      </div>
+      <p id="m-desc" class="modal-desc"></p>
+      <div id="m-stats" class="modal-stats"></div>
+      <div class="modal-footer" style="gap:8px;">
+        <button id="m-share" class="mini-btn hidden">쇼케이스 공유</button>
+        <button id="m-import" class="mini-btn hidden">내 카드에 추가</button>
+        <button id="m-delete" class="mini-btn hidden">클래스 삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- IN-GAME MINIMAL HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-row">
+      <span id="hud-role" class="mono-badge">HOST</span>
+      <span>ROOM <strong id="hud-room">-</strong></span>
+      <button id="btn-hud-lobby" class="mini-btn">대기실로</button>
+      <button id="btn-hud-leave" class="mini-btn">나가기</button>
+    </div>
+    <div class="hud-row stats">
+      <span>FPS <strong id="hud-fps">60</strong></span>
+      <span>PING <strong id="hud-ping">0ms</strong></span>
+      <span>TICK <strong id="hud-tick">60Hz</strong></span>
+      <span>CLASS <strong id="hud-class">블래스터</strong></span>
+      <span>TAB <strong id="hud-focus">ACTIVE</strong></span>
+    </div>
+    <div class="hud-row stats" id="hud-scoreboard">
+      <span>MODE <strong id="hud-mode">팀전</strong></span>
+      <span id="hud-score-text">TEAM ○ 0 : 0 TEAM □</span>
+    </div>
+  </div>
+
+  <!-- MOBILE TOUCH CONTROLS (Auto-shown on touch devices during match) -->
+  <div id="mobile-controls" class="mobile-controls hidden">
+    <div id="joy-zone" class="joy-zone">
+      <div class="joy-base">
+        <div id="joy-knob" class="joy-knob"></div>
+      </div>
+    </div>
+    <div class="mobile-actions">
+      <div class="mobile-skill-row">
+        <button class="touch-btn small" data-vkey="KeyQ">Q</button>
+        <button class="touch-btn small" data-vkey="KeyE">E</button>
+        <button class="touch-btn small" data-vkey="KeyG">G</button>
+        <button class="touch-btn small" data-vkey="ShiftLeft">SHF</button>
+      </div>
+      <div class="mobile-main-row">
+        <button class="touch-btn" data-vkey="Space">DASH</button>
+        <button class="touch-btn" data-vkey="MouseRight">SKILL</button>
+        <button class="touch-btn primary" data-vkey="MouseLeft">FIRE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- App Version Badge (Bottom-Right) -->
+  <div id="app-version-badge" class="app-version-badge">v1.0.1</div>
+
+  <script type="module" src="./src/main.js?v=7"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "ARCHETYPES",
+  "short_name": "ARCHETYPES",
+  "description": "Kinetic 2D Multiplayer Arena & AI Class Studio",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#070709",
+  "theme_color": "#070709",
+  "orientation": "landscape",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' fill='%23070709'/><rect x='84' y='84' width='344' height='344' fill='none' stroke='%23ffffff' stroke-width='28'/><polygon points='256,144 368,356 144,356' fill='none' stroke='%23ffffff' stroke-width='24'/></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

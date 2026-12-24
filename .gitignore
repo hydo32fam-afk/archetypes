@@ -1,0 +1,15 @@
+# Sensitive local credentials (NEVER commit!)
+src/secrets.js
+*.env
+.env*
+
+# Build artifacts & dependencies
+dist/
+desktop/node_modules/
+desktop/web/
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

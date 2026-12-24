@@ -1,0 +1,60 @@
+{
+  "name": "archetypes-desktop",
+  "productName": "ARCHETYPES",
+  "version": "1.0.1",
+  "author": "ARCHETYPES",
+  "description": "ARCHETYPES — Kinetic Arena Framework Desktop App",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "sync-web": "node sync-web.js",
+    "build": "node sync-web.js && electron-builder --win",
+    "build:portable": "node sync-web.js && electron-builder --win portable",
+    "build:nsis": "node sync-web.js && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^34.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.archetypes.game",
+    "productName": "ARCHETYPES",
+    "directories": {
+      "output": "../dist/desktop"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "assets/**/*",
+      "web/**/*"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "artifactName": "ARCHETYPES-Setup-${version}.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "portable": {
+      "artifactName": "ARCHETYPES-Portable-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "hydo32fam-afk",
+        "repo": "archetypes"
+      }
+    ]
+  }
+}
